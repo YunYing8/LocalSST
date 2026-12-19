@@ -1,0 +1,10 @@
+.venv/
+data/
+documentos_generados/
+logs/
+respaldos/
+.actualizacion/
+__pycache__/
+*.pyc
+.tiburoncin-app.lock
+src/config.py

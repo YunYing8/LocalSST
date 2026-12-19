@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect x="12" y="12" width="488" height="488" rx="108" fill="#173443"/>
+<rect x="32" y="32" width="448" height="448" rx="94" fill="none" stroke="#327c95" stroke-width="5"/>
+<text x="80" y="193" font-family="Segoe UI, sans-serif" font-size="105" font-weight="700" fill="white">GM</text>
+<path d="M205 324L366 127" stroke="white" stroke-width="30"/>
+<path d="M210 316L360 136" stroke="#236780" stroke-width="8"/>
+<circle cx="364" cy="127" r="16" fill="white"/>
+<path d="M371 137V248 Q389 268 371 268 Q352 268 357 251" fill="none" stroke="#e9b94f" stroke-width="8"/>
+<rect x="94" y="331" width="304" height="57" rx="13" fill="white"/>
+<path d="M108 331V284H170L198 331Z" fill="white"/><path d="M120 296H160L179 323H120Z" fill="#236780"/>
+<path d="M82 392H416" stroke="#64a4b6" stroke-width="9"/>
+<g fill="#173443" stroke="white" stroke-width="10"><circle cx="142" cy="391" r="26"/><circle cx="343" cy="391" r="26"/></g>
+</svg>

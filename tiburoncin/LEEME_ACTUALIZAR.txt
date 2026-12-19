@@ -1,0 +1,30 @@
+TIBURONCIN - ACTIVAR ACTUALIZACIONES DESDE GITHUB
+
+Este paquete sirve para una instalacion existente de Tiburoncin - Gruas Mara.
+
+EN LA OTRA PC
+1. Cierra Tiburoncin.
+2. Abre la carpeta del programa. Debe contener src, data y .venv.
+   Puedes localizarla con clic derecho en su acceso del Escritorio:
+   Propiedades > Abrir ubicacion del archivo.
+3. Extrae actualizar.py y Actualizar.bat de este ZIP dentro de esa carpeta.
+4. Abre Actualizar.bat. El actualizador comprobara dependencias y descargara
+   la version publicada. Si informa dependencias faltantes, ejecuta
+   Preparar.bat y repite Actualizar.bat.
+5. Al terminar correctamente, abre el acceso habitual de Tiburoncin.
+6. En adelante, usa Configuracion > Buscar actualizaciones.
+
+SE CONSERVAN
+La base de datos, firmas, plantillas, configuracion src/config.py,
+documentos generados, entregas del Escritorio y entorno de cada PC.
+Las copias de recuperacion de codigo se guardan en .actualizacion.
+
+REQUISITOS
+Windows, Python 3.11 o posterior y entorno .venv ya preparado.
+Internet para GitHub. No necesita Git instalado en la PC de destino.
+Ollama/modelo son independientes y se configuran en cada equipo si se usan.
+
+PROCEDENCIA
+Repositorio YunYing8/LocalSST.
+Rama codex/tiburoncin-actualizaciones, directorio tiburoncin.
+Este ZIP solo contiene el actualizador y estas instrucciones.
