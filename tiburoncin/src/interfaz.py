@@ -13,7 +13,7 @@ from tkinter import filedialog, messagebox
 import ttkbootstrap as ttk
 import ttkbootstrap as tb
 from PIL import Image, ImageTk
-from src.config import PROJECT_ROOT, CARPETA_FIRMAS, CARPETA_FIRMAS_ORIG, CARPETA_SALIDA, REMOVEBG_API_KEY
+from src.config import PROJECT_ROOT, CARPETA_FIRMAS, CARPETA_FIRMAS_ORIG, CARPETA_SALIDA
 from src.database import init_db, get_connection
 from src.trabajadores import nombre_completo
 from src.importar_sheets import sincronizar_desde_sheets
@@ -332,7 +332,7 @@ class App(tb.Window):
         self.boton(f,'Generar cargo de entrega',self.guardar_epp,anchor='w',pady=(8,0))
 
     def _firmas(self):
-        f=self.pagina('Firmas');fila=ttk.Frame(f);fila.pack(fill='x',pady=(0,12));self.boton(fila,'Procesar firmas nuevas',self.procesar_firmas,side='left')
+        f=self.pagina('Firmas');fila=ttk.Frame(f);fila.pack(fill='x',pady=(0,12));self.boton(fila,'Procesar firmas nuevas · local',self.procesar_firmas,side='left')
         ttk.Button(fila,text='Abrir originales',command=lambda:self.abrir(CARPETA_FIRMAS_ORIG),bootstyle='secondary-outline').pack(side='left',padx=10)
         self.buscar_firma=tk.StringVar();ttk.Entry(f,textvariable=self.buscar_firma).pack(fill='x',pady=(0,8));ttk.Label(f,text='Busca por nombre o DNI. Selecciona una persona para ver su firma.',foreground=MUTED).pack(anchor='w',pady=(0,10))
         fila=ttk.Frame(f);fila.pack(fill='both',expand=True);marco,self.lista_firmas=tabla(fila,[('dni','DNI',95),('nombre','Trabajador',260),('firma','Firma',95)]);marco.pack(side='left',fill='both',expand=True,padx=(0,14))
@@ -379,7 +379,7 @@ class App(tb.Window):
         fila=ttk.Frame(f);fila.pack(fill='x',pady=(12,20));self.boton(fila,'Crear respaldo',lambda:self.trabajo('Creando respaldo…',lambda:crear_respaldo(PROJECT_ROOT),lambda p:self.notificar(f'Respaldo creado: {p.name}')),side='left')
         ttk.Button(fila,text='Abrir respaldos',command=lambda:self.abrir(PROJECT_ROOT/'respaldos'),bootstyle='secondary-outline').pack(side='left',padx=10)
         ttk.Label(f,text='Procesamiento de firmas',font=('Segoe UI',15,'bold')).pack(anchor='w',pady=(0,8))
-        ttk.Label(f,text='Servicio configurado por variable de entorno.' if REMOVEBG_API_KEY else 'Puedes usar las firmas existentes. Para limpiar nuevas imágenes configura REMOVEBG_API_KEY.',foreground=MUTED,wraplength=780).pack(anchor='w')
+        ttk.Label(f,text='Las firmas nuevas se limpian localmente con el motor de Firma IA. Conserva los originales y revisa la vista previa del resultado.',foreground=MUTED,wraplength=780).pack(anchor='w')
 
     def buscar_actualizaciones(self):
         def consultar():

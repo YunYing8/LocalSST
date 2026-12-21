@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.0.1",
   "files": {
     "actualizar.py": "a17952cd02ae037633f886b1686e0773603f48483257a16779a0c3fe0dd46de7",
     "Actualizar.bat": "86cf0febc5477e087ab31ae9f308528a5ee772e2a9c18f680e03fcf90962176e",
@@ -20,9 +20,9 @@
     "src/gui.py": "d24a3830333894306c33fd1e59a3539fb41a095ba29bc307b4e084226f189b9c",
     "src/importar_excel.py": "1ef7d1d16ccd6915a12bcb44f4d465dd027f9c02524ef0e59f3636d440777302",
     "src/importar_sheets.py": "a14a4dcec12941d3753783d96b6eb957e17871d272bbe4605ddb233657aaf5ec",
-    "src/interfaz.py": "465bb5c5f58fd3381cc8e3591727aa6380a6a72505fe717a5bb3beb55ed44fa6",
+    "src/interfaz.py": "16721cd2beafb2ece3a6eb778a9b6a4d866142a1e1578b1807f0ab319c7bc15d",
     "src/main.py": "4d213fbd15558fc07d041b59b74476b7a354d2d176513fe6f6dfab8a357da136",
-    "src/procesar_firmas.py": "b0c62cae5d6eb2515dea31ffced47d7d7a667b8b1fdffee4353d5a11222e62be",
+    "src/procesar_firmas.py": "85f10c18492d954da44acde3beb3811646bcca9332366cba6a9a0857df4abb3c",
     "src/registro_capacitacion.py": "969c3e1fbd950e42e51ee203631c47948b9ab88ce1a166ef0e1ce939c9248ce6",
     "src/registro_epp.py": "23fdb773a2e7d7b4e9794adbac55f8c322f666f1d860ec3b988f1293475a2bab",
     "src/respaldo.py": "bf2596541908a58a14e11962facff4e3189e149af7be82b9151835a18a21c7a8",
@@ -33,6 +33,7 @@
     "assets/gruas_mara.svg": "c09c71d8bb6266a85022702bac8add7741d3aa860bb7717b3a3f2caba12ccbc6",
     "assets/logo_blanco.png": "aa05af866c36f5fedf14059be086eaca55675439fc60ede5b917810be44644cc",
     "assets/tiburoncin.ico": "82e59694ab31b9a9430c21334eea5f9005e3ab57fdd886ee8a96e7925d5788a1",
-    "assets/tiburoncin.png": "b422f959e3723a337099b08b7d828c49e6d31fa3713ff34b9fa5bb9fa9bcae3b"
+    "assets/tiburoncin.png": "b422f959e3723a337099b08b7d828c49e6d31fa3713ff34b9fa5bb9fa9bcae3b",
+    "src/firma_local.py": "0831abc8e0ac4ed1ea4f21799ed014c20475fcd98f00de582f0b8469501a6a3a"
   }
 }

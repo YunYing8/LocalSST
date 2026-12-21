@@ -1,55 +1,44 @@
 """
-Procesador de firmas usando la API de remove.bg.
+Procesador local de firmas mediante el motor de Firma IA.
 
 Estructura esperada:
     data/firmas_originales/firma_XXXXXXXX.png   ← archivos de entrada
     data/firmas/firma_XXXXXXXX.png              ← archivos procesados
 """
-from io import BytesIO
 from pathlib import Path
 
-import requests
 from PIL import Image
 
 from src.config import (
     CARPETA_FIRMAS,
     CARPETA_FIRMAS_ORIG,
     FIRMA_ALTO_PX,
-    REMOVEBG_API_KEY,
-    REMOVEBG_URL,
 )
 
-_EXTENSIONES = {'.png', '.jpg', '.jpeg'}
+_EXTENSIONES = {'.png', '.jpg', '.jpeg', '.webp'}
 
 
 def procesar_firma(ruta_entrada: Path, ruta_salida: Path) -> None:
-    """Quita el fondo vía remove.bg y redimensiona una firma."""
-    if not REMOVEBG_API_KEY:
-        raise ValueError('Configura REMOVEBG_API_KEY para procesar firmas nuevas.')
-    with open(ruta_entrada, 'rb') as f:
-        datos = f.read()
-
-    response = requests.post(
-        REMOVEBG_URL,
-        files={'image_file': datos},
-        headers={'X-Api-Key': REMOVEBG_API_KEY},
-        data={'size': 'auto'},
-        timeout=30,
-    )
-
-    if response.status_code != 200:
-        raise RuntimeError(
-            f"remove.bg error {response.status_code}: {response.text[:200]}"
-        )
-
-    imagen = Image.open(BytesIO(response.content))
-    ancho_orig, alto_orig = imagen.size
-    proporcion   = FIRMA_ALTO_PX / alto_orig
-    ancho_final  = int(ancho_orig * proporcion)
-    imagen_redim = imagen.resize((ancho_final, FIRMA_ALTO_PX), Image.Resampling.LANCZOS)
-
+    """Procesa una firma existente localmente, preservando el original."""
+    from uuid import uuid4
+    from src.firma_local import extraer_firma
+    if ruta_salida.exists():
+        raise FileExistsError("La firma procesada ya existe y se conserva.")
+    with Image.open(ruta_entrada) as imagen:
+        if imagen.width * imagen.height > 40_000_000:
+            raise ValueError("La imagen es demasiado grande. Reduce su tamaño antes de procesarla.")
+        resultado = extraer_firma(imagen)
+    ancho = max(1, round(FIRMA_ALTO_PX * resultado.width / resultado.height))
+    resultado = resultado.resize((ancho, FIRMA_ALTO_PX), Image.Resampling.LANCZOS)
     ruta_salida.parent.mkdir(parents=True, exist_ok=True)
-    imagen_redim.save(str(ruta_salida), format='PNG')
+    temporal = ruta_salida.with_name("." + uuid4().hex + ".png")
+    try:
+        resultado.save(temporal, format="PNG")
+        # Enlace exclusivo: evita sobrescribir una firma creada concurrentemente.
+        import os
+        os.link(temporal, ruta_salida)
+    finally:
+        temporal.unlink(missing_ok=True)
 
 
 def procesar_todas_firmas() -> dict:
@@ -71,12 +60,16 @@ def procesar_todas_firmas() -> dict:
     errores: list[str] = []
 
     for archivo in sorted(CARPETA_FIRMAS_ORIG.iterdir()):
-        if archivo.suffix.lower() not in _EXTENSIONES:
+        if not archivo.is_file() or archivo.is_symlink() or archivo.suffix.lower() not in _EXTENSIONES:
             continue
 
         stem = archivo.stem
         if not stem.startswith('firma_'):
             stem = f'firma_{stem}'
+        import re
+        if not re.fullmatch(r'firma_[0-9]{8}', stem):
+            errores.append(f"{archivo.name}: usa firma_DNI.png con ocho dígitos.")
+            continue
         ruta_salida = CARPETA_FIRMAS / (stem + '.png')
 
         if ruta_salida.exists():

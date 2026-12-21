@@ -1,6 +1,6 @@
 # Tiburoncin - actualizaciones
 
-Version publicada 1.0.0.
+Version publicada 1.0.1.
 
 Para una instalacion existente, descargar Activar_actualizaciones.zip y seguir LEEME_ACTUALIZAR.txt.
 
