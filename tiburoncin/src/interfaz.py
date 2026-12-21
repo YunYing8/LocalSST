@@ -590,9 +590,12 @@ class App(tb.Window):
         ttk.Button(win,text='Cerrar',command=win.destroy,bootstyle='secondary').pack(pady=(12,14))
 
     def filtrar_firmas(self):
+        seleccion=self.lista_firmas.selection()
         self.lista_firmas.delete(*self.lista_firmas.get_children())
         for t in filtrar_trabajadores(self.personas,self.buscar_firma.get()):self.lista_firmas.insert('','end',iid=t['dni'],values=(t['dni'],nombre_completo(t),'Disponible' if self.firma(t) else 'Pendiente'))
         self.preview.config(image='',text='Selecciona un trabajador')
+        if seleccion and self.lista_firmas.exists(seleccion[0]):
+            self.lista_firmas.selection_set(seleccion[0]);self.lista_firmas.focus(seleccion[0]);self.ver_firma()
 
     def ver_firma(self,_=None):
         ids=self.lista_firmas.selection()
@@ -744,9 +747,31 @@ class App(tb.Window):
         self.trabajo('Generando constancias seleccionadas…',generar,listo)
 
     def procesar_firmas(self):
-        if not REMOVEBG_API_KEY:self.notificar('Configura REMOVEBG_API_KEY para procesar imágenes nuevas. Las firmas existentes están disponibles.',True);return
-        def listo(res):self.recargar();self.notificar(f"Firmas: {res['procesadas']} procesadas, {res['omitidas']} omitidas, {len(res['errores'])} errores."+(' '+res['errores'][0] if res['errores'] else ''),bool(res['errores']))
-        self.trabajo('Procesando firmas nuevas…',procesar_todas_firmas,listo)
+        if self.ocupado:return
+        def procesar():
+            resultado=procesar_todas_firmas()
+            from src.firmas_compartidas import cargar_configuracion, sincronizar_firmas
+            if cargar_configuracion().get('carpeta'):
+                try:
+                    resultado['compartidas']=sincronizar_firmas()
+                except (OSError,ValueError):
+                    resultado['aviso_compartida']='Firmas locales conservadas; no se pudo acceder a la carpeta compartida.'
+            return resultado
+        def listo(res):
+            self.recargar()
+            texto=f"Firmas: {res['procesadas']} procesadas, {res['omitidas']} ya existentes, {len(res['errores'])} errores."
+            if res['errores']:texto+=' '+res['errores'][0]
+            elif not res['procesadas']:
+                texto+=' Para agregar una imagen: selecciona al trabajador y pulsa Preparar firma seleccionada. El lote solo lee Abrir originales.'
+            compartidas=res.get('compartidas')
+            if compartidas:
+                texto+=f" Copiadas a carpeta compartida: {compartidas.get('publicadas',0)}."
+                if compartidas.get('errores') or compartidas.get('conflictos'):
+                    texto+=' Hay avisos de sincronización; revisa Configuración.'
+            if res.get('aviso_compartida'):texto+=' '+res['aviso_compartida']
+            self.notificar(texto,bool(res['errores']) or bool(res.get('aviso_compartida')))
+        self.trabajo('Procesando firmas nuevas localmente…',procesar,listo)
+
 
 
 def main():
