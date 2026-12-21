@@ -14,12 +14,12 @@ INSERT INTO trabajadores
      created_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%d %H:%M:%S', 'now'))
 ON CONFLICT(dni) DO UPDATE SET
-    nombre           = excluded.nombre,
-    apellido         = excluded.apellido,
-    cargo            = excluded.cargo,
-    fecha_nacimiento = excluded.fecha_nacimiento,
-    correo           = excluded.correo,
-    celular          = excluded.celular,
+    nombre           = COALESCE(NULLIF(excluded.nombre, ''), trabajadores.nombre),
+    apellido         = COALESCE(NULLIF(excluded.apellido, ''), trabajadores.apellido),
+    cargo            = COALESCE(NULLIF(excluded.cargo, ''), trabajadores.cargo),
+    fecha_nacimiento = COALESCE(NULLIF(excluded.fecha_nacimiento, ''), trabajadores.fecha_nacimiento),
+    correo           = COALESCE(NULLIF(excluded.correo, ''), trabajadores.correo),
+    celular          = COALESCE(NULLIF(excluded.celular, ''), trabajadores.celular),
     estado           = excluded.estado
 """
 
@@ -64,9 +64,7 @@ def _descargar_csv() -> str:
     )
     response = requests.get(url, timeout=15)
     response.raise_for_status()
-    contenido = response.content.decode('utf-8')
-    SHEETS_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    SHEETS_CACHE_PATH.write_text(contenido, encoding='utf-8')
+    contenido = response.content.decode('utf-8-sig')
     return contenido
 
 
@@ -78,8 +76,10 @@ def sincronizar_desde_sheets() -> dict:
     """
     errores: list[str] = []
 
+    descargado = False
     try:
         contenido = _descargar_csv()
+        descargado = True
     except (requests.RequestException, OSError):
         if SHEETS_CACHE_PATH.is_file():
             contenido = SHEETS_CACHE_PATH.read_text(encoding='utf-8')
@@ -171,8 +171,10 @@ def sincronizar_desde_sheets() -> dict:
                 cargo    = _get(fila, idx_cargo)
                 estado_raw = _get(fila, idx_estado)
                 if not estado_raw or not estado_raw.strip():
-                    estado = 'ACTIVO'
-                    errores.append(f"Fila {i}: estado vacío, asignado ACTIVO")
+                    anterior = conn.execute(
+                        "SELECT estado FROM trabajadores WHERE dni=?", (dni,)).fetchone()
+                    estado = anterior["estado"] if anterior else "PENDIENTE"
+                    errores.append(f"Fila {i}: estado vacío; se conserva el anterior o queda PENDIENTE.")
                 else:
                     estado = estado_raw.upper()
 
@@ -197,6 +199,18 @@ def sincronizar_desde_sheets() -> dict:
 
             except Exception as exc:
                 errores.append(f"Fila {i}: {exc}")
+
+    if descargado:
+        from uuid import uuid4
+        SHEETS_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        temporal = SHEETS_CACHE_PATH.with_name("." + uuid4().hex + ".tmp")
+        try:
+            temporal.write_text(contenido, encoding="utf-8")
+            temporal.replace(SHEETS_CACHE_PATH)
+        except OSError:
+            errores.append("Los datos se sincronizaron, pero no se pudo actualizar la copia sin conexión.")
+        finally:
+            temporal.unlink(missing_ok=True)
 
     return {
         "nuevos":       nuevos,

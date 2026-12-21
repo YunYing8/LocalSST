@@ -22,13 +22,14 @@ EPPS_BASICOS = ['Casco de seguridad', 'Lentes de seguridad', 'Guantes de segurid
                 'Calzado de seguridad', 'Protección auditiva', 'Chaleco reflectivo']
 
 # Filas de la tabla de EPPs en la plantilla (filas 16 a 21 = 6 entregas)
+_AUTO_RESPONSABLE = object()
 _FILA_INICIO_EPPS = 16
 _MAX_EPPS         = 6
 
 
 def generar_registro_epp(trabajador: dict, epps: list[str], fecha: str,
                          area: str = "Taller", nro_registro: str = "", *,
-                         carpeta_salida=None, registrar=True) -> str:
+                         carpeta_salida=None, registrar=True, responsable=_AUTO_RESPONSABLE) -> str:
     """
     Genera el Excel de Cargo de Entrega de EPP para un trabajador.
 
@@ -39,6 +40,9 @@ def generar_registro_epp(trabajador: dict, epps: list[str], fecha: str,
     nro_registro : número de registro (opcional)
     Retorna      : ruta del archivo generado
     """
+    if responsable is _AUTO_RESPONSABLE:
+        from src.responsable_entrega import snapshot_responsable
+        responsable = snapshot_responsable()
     validar_trabajador(trabajador)
     validar_fecha(fecha)
     if not epps:
@@ -84,6 +88,13 @@ def generar_registro_epp(trabajador: dict, epps: list[str], fecha: str,
             img.width  = int(FIRMA_ALTO_PX * 2.5)
             img.anchor = f"F{fila}"
             ws.add_image(img)
+
+        if epp and responsable and responsable.get("firma_bytes"):
+            entrega = ExcelImage(BytesIO(responsable["firma_bytes"]))
+            entrega.height = FIRMA_ALTO_PX
+            entrega.width = int(FIRMA_ALTO_PX * 2.5)
+            entrega.anchor = f"H{fila}"
+            ws.add_image(entrega)
 
     # ── Guardar como nuevo archivo ────────────────────────────────────────────
     ts       = datetime.now().strftime("%Y%m%d_%H%M%S")

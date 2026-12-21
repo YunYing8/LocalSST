@@ -287,13 +287,13 @@ def _aviso(message, error=False):
     window = tk.Tk()
     window.withdraw()
     try:
-        (messagebox.showerror if error else messagebox.showinfo)("Actualizar Tiburoncin", message, parent=window)
+        (messagebox.showerror if error else messagebox.showinfo)("Actualizar Mara Control", message, parent=window)
     finally:
         window.destroy()
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Actualizar código de Tiburoncin conservando datos.")
+    parser = argparse.ArgumentParser(description="Actualizar código de Mara Control conservando datos.")
     parser.add_argument("--comprobar", action="store_true")
     parser.add_argument("--wait-pid", type=int)
     parser.add_argument("--commit")
@@ -304,13 +304,13 @@ def main():
             _esperar_pid(args.wait_pid)
         result = comprobar_actualizacion() if args.comprobar else actualizar(commit_esperado=args.commit)
         if args.gui:
-            _aviso("Actualización completada. Puedes abrir Tiburoncin nuevamente.")
+            _aviso("Actualización completada. Puedes abrir Mara Control nuevamente.")
         print("Versión " + result["version"] + (" disponible." if args.comprobar and result["cambio"] else " comprobada."))
         return 0
     except Exception as error:
         if args.gui:
             _aviso("No se pudo actualizar. " + str(error), error=True)
-        print("No se pudo completar la actualización. Revisa la conexión, cierra Tiburoncin y vuelve a intentar. Los respaldos de código se conservan.")
+        print("No se pudo completar la actualización. Revisa la conexión, cierra Mara Control y vuelve a intentar. Los respaldos de código se conservan.")
         return 1
 
 

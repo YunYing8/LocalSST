@@ -2,7 +2,7 @@
 from PIL import Image, ImageOps
 
 
-def extraer_firma(imagen, limpieza=35):
+def extraer_firma(imagen, limpieza=35, *, recortar=True):
     """Retira papel claro, conserva transparencia y recorta los trazos."""
     if not 0 <= limpieza <= 100:
         raise ValueError("La limpieza debe estar entre 0 y 100.")
@@ -50,6 +50,8 @@ def extraer_firma(imagen, limpieza=35):
     bounds = result.getchannel("A").getbbox()
     if bounds is None:
         raise ValueError("No se detectaron trazos. Revisa el contraste en Firma IA.")
+    if not recortar:
+        return result
     pad = max(4, round(min(width, height) * 0.02))
     left, top, right, bottom = bounds
     return result.crop((max(0, left-pad), max(0, top-pad),

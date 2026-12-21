@@ -515,7 +515,8 @@ def _huella_solicitud(worker, tipo, pedido):
               "plantilla": _huella(template),
               "firma": _huella(signature) if signature.is_file() else None}
     if tipo == "epp":
-        inputs.update(equipos=pedido["equipos"], area=pedido["area"])
+        inputs.update(equipos=pedido["equipos"], area=pedido["area"],
+                      responsable={k:v for k,v in (pedido.get("_responsable_entrega") or {}).items() if k != "firma_bytes"})
     if tipo == "capacitacion":
         inputs.update(tema=pedido["tema"], hora=pedido["hora"], asistentes=pedido["trabajadores"])
         inputs["firmas_asistentes"] = {
@@ -610,7 +611,8 @@ def _generar_tipo(folder, worker, tipo, pedido, asistencia=None):
         staging = Path(temporary)
         if tipo == "epp":
             editable = Path(generar_registro_epp(worker, pedido["equipos"], pedido["fecha"],
-                                               pedido["area"], carpeta_salida=staging, registrar=False))
+                                               pedido["area"], carpeta_salida=staging, registrar=False,
+                                               responsable=pedido.get("_responsable_entrega")))
         elif tipo == "capacitacion":
             if not asistencia or asistencia.get("error"):
                 raise RuntimeError("No se pudo preparar la asistencia de capacitación.")
@@ -650,6 +652,7 @@ def _generar_tipo(folder, worker, tipo, pedido, asistencia=None):
             pending.append("Los archivos anteriores no actualizados figuran DESACTUALIZADOS en ESTADO_DOCUMENTOS.txt.")
         manifest["documentos"][document_key] = {
             "solicitud_sha256": fingerprint, "archivos": updated, "actualizado_en": now,
+            "responsable_entrega": {k:v for k,v in (pedido.get("_responsable_entrega") or {}).items() if k != "firma_bytes"} if tipo == "epp" else None,
             "fecha_formato": pedido["fecha"], "tema": pedido.get("tema", ""),
             "hora": pedido.get("hora", ""), "asistentes": [p["dni"] for p in pedido["trabajadores"]] if tipo == "capacitacion" else [dni],
             "origen_fecha": pedido.get("origen_fecha", {}),
@@ -669,6 +672,9 @@ def generar_pedido(pedido):
                              pedido.get("equipos"), pedido.get("area", ""), pedido.get("formato", "ambos"),
                              origen_fecha=pedido.get("origen_fecha"), origen_epp=pedido.get("origen_epp"),
                              tema=pedido.get("tema", ""), hora=pedido.get("hora", ""))
+    from src.responsable_entrega import snapshot_responsable
+    responsible = snapshot_responsable() if "epp" in pedido["documentos"] else None
+    pedido["_responsable_entrega"] = responsible
     desktop = escritorio_actual()
     if not desktop.is_dir():
         raise ValueError("El Escritorio configurado no está disponible.")
@@ -712,6 +718,12 @@ def generar_pedido(pedido):
             result["huellas"][str(path.relative_to(root))] = _huella(path)
     if len(result["carpetas"]) == 1:
         result["carpeta"] = result["carpetas"][0]
+    if "epp" in pedido["documentos"]:
+        if not responsible:
+            result["avisos"].append("Responsable de entrega pendiente de seleccionar.")
+        elif not responsible.get("firma_bytes"):
+            result["avisos"].append("El responsable seleccionado no tiene una firma válida disponible.")
+    pedido.pop("_responsable_entrega", None)
     if result["respaldos"]:
         result["avisos"].append("Se conservaron los cambios manuales previos en .respaldo_actualizacion antes de actualizar.")
     result["finalizado"] = True

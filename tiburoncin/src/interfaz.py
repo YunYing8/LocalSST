@@ -145,10 +145,10 @@ class App(tb.Window):
         if os.name == 'nt':
             import ctypes
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
-                'GruasMara.Tiburoncin.Desktop')
-        super().__init__(themename='litera');self.title('Tiburoncin · Grúas Mara')
+                'GruasMara.MaraControl.Desktop')
+        super().__init__(themename='litera');self.title('Mara Control · Grúas Mara')
         self.geometry(f'{min(1260,self.winfo_screenwidth()-60)}x{min(820,self.winfo_screenheight()-100)}+30+25');self.minsize(1000,650)
-        icono=PROJECT_ROOT/'assets'/'tiburoncin.ico'
+        icono=PROJECT_ROOT/'assets'/'mara_control.ico'
         if icono.exists():
             try:
                 self.iconbitmap(default=str(icono))
@@ -160,7 +160,7 @@ class App(tb.Window):
         from actualizar import adquirir_bloqueo_app
         self._bloqueo_aplicacion = adquirir_bloqueo_app(PROJECT_ROOT)
         self._bloqueo_aplicacion.__enter__()
-        init_db();self._limpiar_antiguos=self._limpiar_documentos_antiguos();self.configure(background=BG)
+        init_db();self.configure(background=BG)
         self.style.colors.set('primary',ACCENT)
         self.style.configure('TFrame',background=BG);self.style.configure('TLabel',background=BG,foreground=INK,font=('Segoe UI',10))
         self.style.configure('TButton',font=('Segoe UI',10),padding=(12,8));self.style.configure('Treeview',rowheight=34,font=('Segoe UI',10))
@@ -170,7 +170,6 @@ class App(tb.Window):
         try:self.estado=json.loads((PROJECT_ROOT/'data'/'estado_interfaz.json').read_text(encoding='utf-8'))
         except (OSError,ValueError):pass
         self._estructura();self.recargar();self.mostrar('Inicio');self.after(100,self._eventos)
-        if self._limpiar_antiguos:self.after(500,lambda:self.notificar(f'Se eliminaron {self._limpiar_antiguos} documento(s) con más de 7 días.'))
 
     def destroy(self):
         try:
@@ -180,15 +179,6 @@ class App(tb.Window):
             if bloqueo is not None:
                 self._bloqueo_aplicacion = None
                 bloqueo.__exit__(None, None, None)
-
-    def _limpiar_documentos_antiguos(self, dias=7):
-        limite=time.time()-dias*86400;eliminados=0
-        try:
-            if CARPETA_SALIDA.exists():
-                for p in CARPETA_SALIDA.iterdir():
-                    if p.is_file() and p.stat().st_mtime<limite:p.unlink();eliminados+=1
-        except OSError:pass
-        return eliminados
 
     def _estructura(self):
         lateral=tk.Frame(self,bg=INK,width=218);lateral.pack(side='left',fill='y');lateral.pack_propagate(False)
@@ -328,11 +318,14 @@ class App(tb.Window):
         caja=ttk.LabelFrame(f,text='Equipos a entregar',padding=10);caja.pack(fill='x',pady=(0,6));self.equipos={}
         for i,e in enumerate(EPPS_BASICOS):
             v=tk.BooleanVar(value=False);self.equipos[e]=v;ttk.Checkbutton(caja,text=e,variable=v).grid(row=i//2,column=i%2,sticky='w',padx=12,pady=3)
+        self.estado_responsable_epp=ttk.Label(f,foreground=MUTED,wraplength=780)
+        self.estado_responsable_epp.pack(anchor='w',pady=8)
         self.epp=self.selector(f,False);self.error_epp=ttk.Label(f,foreground='#b34835',wraplength=780);self.error_epp.pack(anchor='w')
         self.boton(f,'Generar cargo de entrega',self.guardar_epp,anchor='w',pady=(8,0))
 
     def _firmas(self):
         f=self.pagina('Firmas');fila=ttk.Frame(f);fila.pack(fill='x',pady=(0,12));self.boton(fila,'Procesar firmas nuevas · local',self.procesar_firmas,side='left')
+        self.boton(fila,'Preparar firma seleccionada',self.editar_firma,'primary-outline',side='left',padx=10)
         ttk.Button(fila,text='Abrir originales',command=lambda:self.abrir(CARPETA_FIRMAS_ORIG),bootstyle='secondary-outline').pack(side='left',padx=10)
         self.buscar_firma=tk.StringVar();ttk.Entry(f,textvariable=self.buscar_firma).pack(fill='x',pady=(0,8));ttk.Label(f,text='Busca por nombre o DNI. Selecciona una persona para ver su firma.',foreground=MUTED).pack(anchor='w',pady=(0,10))
         fila=ttk.Frame(f);fila.pack(fill='both',expand=True);marco,self.lista_firmas=tabla(fila,[('dni','DNI',95),('nombre','Trabajador',260),('firma','Firma',95)]);marco.pack(side='left',fill='both',expand=True,padx=(0,14))
@@ -341,6 +334,16 @@ class App(tb.Window):
         ttk.Label(f,text='Las firmas se asocian por DNI. Nombre de original: firma_DNI.png.',foreground=MUTED).pack(anchor='w',pady=(12,0))
         self.buscar_firma.trace_add('write',lambda *_:self.filtrar_firmas());self.lista_firmas.bind('<<TreeviewSelect>>',self.ver_firma)
 
+    def editar_firma(self):
+        if self.ocupado:return
+        seleccion=self.lista_firmas.selection()
+        if not seleccion:
+            self.notificar('Selecciona una persona registrada en Firmas.',True);return
+        persona=next((p for p in self.personas if p['dni']==seleccion[0]),None)
+        if persona:
+            from src.editor_firmas import EditorFirmas
+            EditorFirmas(self,persona)
+
     def _documentos(self):
         f=self.pagina('Documentos');fila=ttk.Frame(f);fila.pack(fill='x',pady=(0,8));self.buscar_doc=tk.StringVar();ttk.Entry(fila,textvariable=self.buscar_doc).pack(side='left',fill='x',expand=True)
         self.filtro_tipo_doc=tk.StringVar(value='Todos')
@@ -348,9 +351,9 @@ class App(tb.Window):
         combo.bind('<<ComboboxSelected>>',lambda _:self.filtrar_documentos())
         ttk.Button(fila,text='Actualizar',command=self.filtrar_documentos,bootstyle='secondary-outline').pack(side='left',padx=8)
         ttk.Label(f,text='Busca por nombre de archivo, DNI o tipo. Filtra por categoría con el desplegable.',foreground=MUTED).pack(anchor='w',pady=(0,10))
-        marco,self.docs=tabla(f,[('archivo','Archivo',400),('tipo','Tipo',75),('fecha','Modificado',150)]);marco.pack(fill='both',expand=True)
+        marco,self.docs=tabla(f,[('archivo','Archivo',400),('tipo','Tipo',75),('fecha','Modificado',150),('persona','Persona',200),('responsable','Responsable',180),('origen','Origen',110),('estado','Estado',150)]);marco.pack(fill='both',expand=True)
         fila=ttk.Frame(f);fila.pack(fill='x',pady=10);ttk.Button(fila,text='Abrir documento',command=lambda:self.abrir_desde(self.docs,self.mapa_docs)).pack(side='left')
-        ttk.Button(fila,text='Abrir carpeta',command=self.abrir_carpeta_doc,bootstyle='secondary-outline').pack(side='left',padx=10);self.cantidad_doc=ttk.Label(fila,foreground=MUTED);self.cantidad_doc.pack(side='right')
+        ttk.Button(fila,text='Abrir carpeta',command=self.abrir_carpeta_doc,bootstyle='secondary-outline').pack(side='left',padx=10);self.boton(fila,'Archivar selección',self.archivar_documentos_seleccionados,'secondary-outline',side='left',padx=6);self.cantidad_doc=ttk.Label(fila,foreground=MUTED);self.cantidad_doc.pack(side='right')
         pag=ttk.Frame(f);pag.pack(fill='x',pady=(0,6))
         self._doc_btn_ant=ttk.Button(pag,text='← Anterior',command=self._doc_pag_ant,bootstyle='secondary-outline');self._doc_btn_ant.pack(side='left')
         self._doc_lbl_pag=ttk.Label(pag,foreground=MUTED);self._doc_lbl_pag.pack(side='left',padx=12)
@@ -360,8 +363,37 @@ class App(tb.Window):
 
     def _configuracion(self):
         f=self.pagina('Configuración')
+        from src.responsable_entrega import listar_responsables, cargar_responsable
+        ttk.Label(f,text='Responsable de entrega de EPP',font=('Segoe UI',15,'bold')).pack(anchor='w',pady=(0,8))
+        self.responsables_entrega = listar_responsables()
+        self.responsable_opcion = tk.StringVar()
+        self.responsable_combo = ttk.Combobox(f,textvariable=self.responsable_opcion,state='readonly',
+            values=[f"{p['dni']} · {p.get('apellido','')} {p.get('nombre','')}".strip() for p in self.responsables_entrega])
+        self.responsable_combo.pack(fill='x',pady=(0,8))
+        acciones_responsable=ttk.Frame(f);acciones_responsable.pack(fill='x')
+        self.boton(acciones_responsable,'Guardar responsable',self.guardar_responsable_entrega,side='left')
+        self.boton(acciones_responsable,'Desactivar responsable',self.desactivar_responsable_entrega,'secondary-outline',side='left',padx=10)
+        self.estado_responsable=ttk.Label(f,wraplength=780,foreground=MUTED)
+        self.estado_responsable.pack(anchor='w',pady=(8,20))
+        self.actualizar_responsable_entrega()
+        ttk.Label(f,text='Firmas compartidas entre computadoras',font=('Segoe UI',15,'bold')).pack(anchor='w',pady=(0,8))
+        self.carpeta_compartida = tk.StringVar()
+        ttk.Entry(f,textvariable=self.carpeta_compartida,state='readonly').pack(fill='x')
+        acciones_firmas=ttk.Frame(f);acciones_firmas.pack(fill='x',pady=8)
+        self.boton(acciones_firmas,'Elegir carpeta compartida',self.elegir_carpeta_firmas,'secondary-outline',side='left')
+        self.boton(acciones_firmas,'Sincronizar firmas',self.sincronizar_firmas_compartidas,side='left',padx=10)
+        self.estado_compartidas=ttk.Label(f,text='Selecciona la carpeta privada de firmas disponible mediante Drive para escritorio. Comprueba primero que Drive esté sincronizado.',wraplength=780,foreground=MUTED)
+        self.estado_compartidas.pack(anchor='w',pady=(0,20))
+        from src.firmas_compartidas import cargar_configuracion
+        try:
+            configuracion_firmas=cargar_configuracion()
+            self.carpeta_compartida.set(configuracion_firmas.get('carpeta',''))
+            if configuracion_firmas.get('ultima_sync'):
+                self.estado_compartidas.configure(text='Última copia desde carpeta '+configuracion_firmas['ultima_sync'])
+        except (OSError,ValueError,TypeError):
+            self.estado_compartidas.configure(text='Revisa la configuración de firmas compartidas y selecciona una carpeta disponible.')
         self.actualizacion_disponible = None
-        ttk.Label(f,text='Actualizaciones de Tiburoncin',font=('Segoe UI',15,'bold')).pack(anchor='w',pady=(0,8))
+        ttk.Label(f,text='Actualizaciones de Mara Control',font=('Segoe UI',15,'bold')).pack(anchor='w',pady=(0,8))
         try:
             instalada = json.loads((PROJECT_ROOT/'.actualizacion'/'version.json').read_text(encoding='utf-8')).get('version', 'Sin versión registrada')
         except (OSError,ValueError,AttributeError):
@@ -380,6 +412,38 @@ class App(tb.Window):
         ttk.Button(fila,text='Abrir respaldos',command=lambda:self.abrir(PROJECT_ROOT/'respaldos'),bootstyle='secondary-outline').pack(side='left',padx=10)
         ttk.Label(f,text='Procesamiento de firmas',font=('Segoe UI',15,'bold')).pack(anchor='w',pady=(0,8))
         ttk.Label(f,text='Las firmas nuevas se limpian localmente con el motor de Firma IA. Conserva los originales y revisa la vista previa del resultado.',foreground=MUTED,wraplength=780).pack(anchor='w')
+
+    def actualizar_responsable_entrega(self):
+        from src.responsable_entrega import cargar_responsable
+        perfil=cargar_responsable()
+        if perfil:
+            nombre=f"{perfil.get('apellido','')} {perfil.get('nombre','')}".strip()
+            firma='Firma disponible para ENTREGUÉ.' if perfil.get('firma_disponible') else 'Firma pendiente: los editables se pueden generar.'
+            self.estado_responsable.configure(text=f"Responsable activo: {nombre} · {perfil['dni']}. {firma}")
+            self.responsable_opcion.set(f"{perfil['dni']} · {nombre}")
+            self.estado_responsable_epp.configure(text=f'Responsable ENTREGUÉ: {nombre}. {firma}')
+        else:
+            self.estado_responsable.configure(text='Responsable pendiente. Selecciona una persona de Trabajadores para la firma ENTREGUÉ.')
+            self.responsable_opcion.set('')
+            self.estado_responsable_epp.configure(text='Responsable ENTREGUÉ pendiente. Puedes configurarlo en Configuración.')
+
+    def guardar_responsable_entrega(self):
+        from src.responsable_entrega import configurar_responsable
+        dni=self.responsable_opcion.get().split(' · ')[0]
+        if not dni:
+            self.notificar('Selecciona al responsable por DNI.',True);return
+        try:
+            configurar_responsable(dni)
+            self.actualizar_responsable_entrega()
+            self.notificar('Responsable de entrega guardado para esta computadora.')
+        except ValueError as error:
+            self.notificar(str(error),True)
+
+    def desactivar_responsable_entrega(self):
+        from src.responsable_entrega import desactivar_responsable
+        desactivar_responsable()
+        self.actualizar_responsable_entrega()
+        self.notificar('Responsable de entrega desactivado.')
 
     def buscar_actualizaciones(self):
         def consultar():
@@ -413,7 +477,7 @@ class App(tb.Window):
             self.notificar('Busca actualizaciones para comprobar la versión disponible.')
             return
         if not messagebox.askyesno(
-                'Actualizar Tiburoncin',
+                'Actualizar Mara Control',
                 'La aplicación se cerrará para instalar la actualización.\n\n'
                 'Los campos que todavía no hayas generado se perderán al cerrar.\n'
                 'Continúa cuando hayas terminado tus pedidos. ¿Actualizar ahora?',
@@ -432,10 +496,50 @@ class App(tb.Window):
             return
         self.destroy()
 
+    def elegir_carpeta_firmas(self):
+        from src.firmas_compartidas import configurar_carpeta
+        ruta=filedialog.askdirectory(title='Selecciona la carpeta privada de firmas sincronizada')
+        if not ruta:return
+        try:
+            configuracion=configurar_carpeta(ruta)
+            self.carpeta_compartida.set(configuracion['carpeta'])
+            self.estado_compartidas.configure(text='Carpeta configurada. Sincroniza para revisar las firmas disponibles.')
+        except ValueError as error:
+            self.estado_compartidas.configure(text=str(error))
+
+    def sincronizar_firmas_compartidas(self):
+        from src.firmas_compartidas import sincronizar_firmas
+        def finalizado(resultado):
+            texto=f"Firmas nuevas: {resultado.get('nuevas',0)} · Actualizadas: {resultado.get('actualizadas',0)}"
+            if resultado.get('conflictos'):texto+=' · Revisa los conflictos informados.'
+            if resultado.get('errores'):texto+=' · Revisa los errores de sincronización.'
+            detalles=resultado.get('conflictos',[])+resultado.get('errores',[])
+            if detalles:texto+='\n'+'\n'.join(str(item) for item in detalles[:5])
+            self.estado_compartidas.configure(text=texto)
+            self.recargar()
+            self.actualizar_responsable_entrega()
+            self.notificar(texto)
+        self.trabajo('Sincronizando firmas compartidas…',sincronizar_firmas,finalizado)
+
+    def archivar_documentos_seleccionados(self):
+        from src.documentos_historial import archivar_documentos
+        seleccion=self.docs.selection()
+        if not seleccion:
+            self.notificar('Selecciona un documento para archivarlo.');return
+        rutas=[self.mapa_docs[identificador] for identificador in seleccion]
+        if not messagebox.askyesno('Archivar documentos','Se trasladarán al archivo histórico estos documentos:\n\n'+'\n'.join(p.name for p in rutas)+'\n\n¿Archivar ahora?',parent=self):return
+        def listo(rutas_archivadas):
+            self.filtrar_documentos()
+            self.notificar(f'{len(rutas_archivadas)} documentos conservados en el archivo histórico.')
+        self.trabajo('Archivando documentos…',lambda:archivar_documentos(rutas,PROJECT_ROOT),listo)
+
     def recargar(self):
         with get_connection() as c:self.personas=[dict(r) for r in c.execute('SELECT * FROM trabajadores ORDER BY apellido,nombre')]
         self.filtrar_lista();self.filtrar_firmas()
         for s in self.selectores:s.cargar(self.personas)
+        from src.responsable_entrega import listar_responsables
+        self.responsables_entrega=listar_responsables()
+        self.responsable_combo.configure(values=[f"{p['dni']} · {p.get('apellido','')} {p.get('nombre','')}".strip() for p in self.responsables_entrega])
         self.actualizar_inicio()
 
     def firma(self,t):return (CARPETA_FIRMAS/f"firma_{t['dni']}.png").is_file()
@@ -500,10 +604,10 @@ class App(tb.Window):
         except OSError:self.preview.config(image='',text='No se pudo leer la imagen.')
 
     def archivos_documentos(self):
-        archivos=[]
-        for base in [CARPETA_SALIDA,PROJECT_ROOT/'archivo_historico']:
-            if base.exists():archivos.extend(p for p in base.rglob('*') if p.is_file() and p.suffix.lower() in {'.pdf','.docx','.xlsx','.csv'})
-        return sorted(archivos,key=lambda p:p.stat().st_mtime,reverse=True)
+        from src.documentos_historial import listar_documentos
+        registros=listar_documentos(PROJECT_ROOT)
+        self._documentos_datos={str(registro['ruta']):registro for registro in registros}
+        return [registro['ruta'] for registro in registros]
 
     def actualizar_inicio(self):
         activos=[t for t in self.personas if t.get('estado')=='ACTIVO'];archivos=self.archivos_documentos()
@@ -526,14 +630,14 @@ class App(tb.Window):
         if tipo!='Todos':
             claves=self._FILTROS_TIPO_DOC.get(tipo,set())
             archivos=[p for p in archivos if any(c in normalizar(p.name) for c in claves)]
-        self._docs_filtrados=[p for p in archivos if all(q in normalizar(p.name) for q in palabras)]
+        self._docs_filtrados=[p for p in archivos if all(q in normalizar(p.name+' '+str(self._documentos_datos.get(str(p),{}))) for q in palabras)]
         self._doc_pagina=0;self._mostrar_pagina_docs()
 
     def _mostrar_pagina_docs(self):
         self.docs.delete(*self.docs.get_children());self.mapa_docs={}
         inicio=self._doc_pagina*self._doc_por_pagina;fin=inicio+self._doc_por_pagina
         for p in self._docs_filtrados[inicio:fin]:
-            k=str(len(self.mapa_docs));self.mapa_docs[k]=p;self.docs.insert('','end',iid=k,values=(p.name,p.suffix[1:].upper(),datetime.fromtimestamp(p.stat().st_mtime).strftime('%d/%m/%Y %H:%M')))
+            k=str(len(self.mapa_docs));self.mapa_docs[k]=p;self.docs.insert('','end',iid=k,values=(p.name,p.suffix[1:].upper(),datetime.fromtimestamp(p.stat().st_mtime).strftime('%d/%m/%Y %H:%M'),self._documentos_datos.get(str(p),{}).get('persona',''),self._documentos_datos.get(str(p),{}).get('responsable',''),self._documentos_datos.get(str(p),{}).get('origen',''),self._documentos_datos.get(str(p),{}).get('estado','')))
         total=len(self._docs_filtrados);paginas=max(1,(total+self._doc_por_pagina-1)//self._doc_por_pagina)
         self.cantidad_doc.config(text=f'{total} documentos')
         self._doc_lbl_pag.config(text=f'Página {self._doc_pagina+1} de {paginas}')
