@@ -199,3 +199,22 @@ def sincronizar_firmas():
         _json(_config_path(), state)
         result["ultima_sync"] = state.get("ultima_sync", "")
         return result
+
+
+def detectar_carpeta_compartida(raices=None):
+    """Busca solo la carpeta dedicada; nunca elige entre dos cuentas coincidentes."""
+    if raices is None:
+        raices = [Path(p) for p in os.listdrives()] if hasattr(os, 'listdrives') else []
+        raices += [Path.home() / 'Google Drive']
+    encontradas = []
+    for raiz in raices:
+        for unidad in ('Mi unidad', 'My Drive', ''):
+            ruta = Path(raiz) / unidad / 'Mara Control - Firmas'
+            try:
+                if ruta.is_dir():
+                    ruta = _sin_redireccion(ruta).resolve()
+                    if ruta not in encontradas:
+                        encontradas.append(ruta)
+            except OSError:
+                continue
+    return encontradas[0] if len(encontradas) == 1 else None

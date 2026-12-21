@@ -174,7 +174,23 @@ class App(tb.Window):
         self.estado={}
         try:self.estado=json.loads((PROJECT_ROOT/'data'/'estado_interfaz.json').read_text(encoding='utf-8'))
         except (OSError,ValueError):pass
-        self._estructura();self.recargar();self.mostrar('Inicio');self.after(100,self._eventos)
+        self._estructura();self.recargar();self.mostrar('Inicio');self.after(100,self._eventos);self.after(800,self.autoconectar_firmas)
+
+    def autoconectar_firmas(self):
+        if self.ocupado:
+            self.after(1000,self.autoconectar_firmas);return
+        from src.firmas_compartidas import cargar_configuracion, detectar_carpeta_compartida, configurar_carpeta
+        try:
+            estado=cargar_configuracion()
+            ruta=Path(estado['carpeta']) if estado.get('carpeta') else detectar_carpeta_compartida()
+            if ruta is None or not ruta.is_dir():
+                self.notificar('Para compartir firmas, inicia sesión en Google Drive y selecciona la carpeta en Configuración.');return
+            if not estado.get('carpeta'):
+                configurar_carpeta(ruta)
+            self.carpeta_compartida.set(str(ruta))
+            self.sincronizar_firmas_compartidas()
+        except (OSError,ValueError):
+            self.notificar('La carpeta compartida de firmas requiere revisión en Configuración.',True)
 
     def destroy(self):
         try:

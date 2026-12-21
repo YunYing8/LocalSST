@@ -29,6 +29,14 @@ from src.calendario_documentos import hoy_local, validar_fecha_documental, fecha
 
 
 def configuracion_ia(nombre, predeterminado=""):
+    from src import config
+    import json
+    try:
+        preferencias=json.loads((config.DATA_DIR/'preferencias_instalacion.json').read_text(encoding='utf-8'))
+        if preferencias.get('ia_habilitada') is False:
+            return ''
+    except (OSError,ValueError):
+        pass
     valor = os.environ.get(nombre)
     if valor:
         return valor

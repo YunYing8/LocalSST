@@ -6,7 +6,8 @@ from src.archivos import validar_office
 
 
 def localizar_libreoffice():
-    opciones = [os.environ.get('SGSST_LIBREOFFICE'), shutil.which('soffice'), shutil.which('libreoffice')]
+    from src.config import PROJECT_ROOT
+    opciones = [str(PROJECT_ROOT / 'dependencias' / 'LibreOffice' / 'program' / 'soffice.exe'), os.environ.get('SGSST_LIBREOFFICE'), shutil.which('soffice'), shutil.which('libreoffice')]
     for var in ('ProgramFiles', 'ProgramFiles(x86)'):
         base = os.environ.get(var)
         if base:
