@@ -146,5 +146,13 @@ class EditorFirmas:
             self.estado.configure(text=f'Firma guardada para DNI {self.persona["dni"]}. Original y versión anterior conservados.')
             self.app.recargar()
             self.app.actualizar_responsable_entrega()
+            from src.firmas_compartidas import cargar_configuracion, sincronizar_firmas
+            if cargar_configuracion().get('carpeta'):
+                def completado(informe):
+                    if informe['errores'] or informe['conflictos']:
+                        self.estado.configure(text='Firma guardada localmente. Hay avisos al compartir: revisa Configuración > Sincronizar firmas.')
+                    else:
+                        self.estado.configure(text='Firma guardada y copiada a la carpeta compartida. Drive debe terminar de subirla.')
+                self.app.trabajo('Compartiendo firmas…',sincronizar_firmas,completado)
         except (ValueError,OSError):
             self.estado.configure(text='No se pudo guardar. Revisa la imagen y las carpetas de firmas.')

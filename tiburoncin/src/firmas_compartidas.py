@@ -66,6 +66,65 @@ def _digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _publicar_locales(source, target, known, result):
+    for local in target.iterdir():
+        if not _NAME.fullmatch(local.name) or not local.is_file():
+            continue
+        name = local.name.lower()
+        remote = source / name
+        temporary = None
+        try:
+            _sin_redireccion(local)
+            _sin_redireccion(remote)
+            if local.stat().st_size > 20_000_000:
+                raise ValueError("La firma supera el tamaño permitido.")
+            data = local.read_bytes()
+            if len(data) > 20_000_000:
+                raise ValueError("La firma supera el tamaño permitido.")
+            with Image.open(BytesIO(data)) as image:
+                if image.format != "PNG" or image.width * image.height > 40_000_000:
+                    raise ValueError("La firma debe ser PNG válida.")
+                image.verify()
+            local_hash = hashlib.sha256(data).hexdigest()
+            remote_hash = _digest(remote) if remote.is_file() else None
+            if remote_hash == local_hash:
+                known[name] = local_hash
+                continue
+            # Un archivo existente desconocido o modificado en ambos lados nunca se reemplaza.
+            if remote.exists() and remote_hash != known.get(name):
+                continue
+            if remote_hash is not None and local_hash == known.get(name):
+                continue  # La carpeta compartida tiene una versión nueva: descargar después.
+            if remote_hash is not None:
+                backup_dir = _sin_redireccion(config.DATA_DIR / "respaldos_firmas")
+                backup_dir.mkdir(parents=True, exist_ok=True)
+                backup = _sin_redireccion(backup_dir / (remote.stem + "_" + remote_hash + ".png"))
+                if not backup.exists():
+                    with backup.open("xb") as stream:
+                        stream.write(remote.read_bytes())
+                if _digest(backup) != remote_hash:
+                    raise ValueError("El respaldo de la firma no coincide.")
+            temporary = source / ("." + uuid4().hex + ".tmp")
+            with temporary.open("xb") as stream:
+                stream.write(data)
+            _sin_redireccion(remote)
+            if (_digest(remote) if remote.is_file() else None) != remote_hash or _digest(local) != local_hash:
+                raise ValueError("La firma cambió durante la copia.")
+            if remote_hash is None:
+                # Crear sin reemplazar un archivo que apareció mientras se copiaba.
+                with remote.open("xb") as stream:
+                    stream.write(data)
+            else:
+                os.replace(temporary, remote)
+            known[name] = local_hash
+            result["publicadas"] += 1
+        except (OSError, ValueError, Image.DecompressionBombError) as error:
+            result["errores"].append(name + ": " + str(error))
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
+
+
 def sincronizar_firmas():
     with _LOCK:
         state = cargar_configuracion()
@@ -80,13 +139,15 @@ def sincronizar_firmas():
         if target.is_symlink() or (target.exists() and getattr(target.lstat(), "st_file_attributes", 0) & 0x400):
             raise ValueError("La carpeta local de firmas estÃ¡ redirigida.")
         target.mkdir(parents=True, exist_ok=True)
-        result = {"nuevas": 0, "actualizadas": 0, "omitidas": 0,
+        result = {"publicadas": 0, "nuevas": 0, "actualizadas": 0, "omitidas": 0,
                   "conflictos": [], "errores": [], "ultima_sync": ""}
         known = dict(state.get("huellas", {}))
         entries = [p for p in source.iterdir() if p.is_file() and _NAME.fullmatch(p.name)]
         names = [p.name.lower() for p in entries]
         if len(set(names)) != len(names):
             raise ValueError("Hay firmas duplicadas para el mismo DNI en la carpeta compartida.")
+        _publicar_locales(source, target, known, result)
+        entries = [p for p in source.iterdir() if p.is_file() and _NAME.fullmatch(p.name)]
         for original in entries:
             name = original.name.lower()
             destination = target / name

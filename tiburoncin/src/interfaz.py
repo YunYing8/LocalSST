@@ -511,6 +511,7 @@ class App(tb.Window):
         from src.firmas_compartidas import sincronizar_firmas
         def finalizado(resultado):
             texto=f"Firmas nuevas: {resultado.get('nuevas',0)} · Actualizadas: {resultado.get('actualizadas',0)}"
+            texto+=f" · Publicadas: {resultado.get('publicadas',0)}"
             if resultado.get('conflictos'):texto+=' · Revisa los conflictos informados.'
             if resultado.get('errores'):texto+=' · Revisa los errores de sincronización.'
             detalles=resultado.get('conflictos',[])+resultado.get('errores',[])
