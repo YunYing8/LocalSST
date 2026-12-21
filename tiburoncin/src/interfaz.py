@@ -159,7 +159,12 @@ class App(tb.Window):
             except tk.TclError:pass
         from actualizar import adquirir_bloqueo_app
         self._bloqueo_aplicacion = adquirir_bloqueo_app(PROJECT_ROOT)
-        self._bloqueo_aplicacion.__enter__()
+        try:
+            self._bloqueo_aplicacion.__enter__()
+        except RuntimeError:
+            self._bloqueo_aplicacion=None
+            super().destroy()
+            raise
         init_db();self.configure(background=BG)
         self.style.colors.set('primary',ACCENT)
         self.style.configure('TFrame',background=BG);self.style.configure('TLabel',background=BG,foreground=INK,font=('Segoe UI',10))

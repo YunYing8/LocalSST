@@ -28,6 +28,13 @@ def main():
     except (Exception,SystemExit) as exc:
         if isinstance(exc,SystemExit) and exc.code in (0,None):
             return
+        from actualizar import AplicacionAbierta
+        if isinstance(exc,AplicacionAbierta):
+            import ctypes
+            ctypes.windll.user32.MessageBoxW(None,
+                'Mara Control ya está abierto o se está actualizando.\n\nUsa la ventana existente. Para cargar una versión nueva, ciérrala primero y vuelve a abrir el programa.',
+                'Mara Control',64)
+            return
         # Registrar tipo y ubicación del fallo, sin volcar variables de datos.
         import traceback
         frames=traceback.extract_tb(exc.__traceback__)

@@ -19,6 +19,11 @@ RAMA = "codex/tiburoncin-actualizaciones"
 RAIZ = Path(__file__).resolve().parent
 
 
+class AplicacionAbierta(RuntimeError):
+    """La instalación ya está abierta o en actualización."""
+
+
+
 def permitido(name):
     if not isinstance(name, str) or name.casefold() == "src/config.py":
         return False
@@ -82,7 +87,7 @@ def bloqueo(path):
                 import fcntl
                 fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
-            raise RuntimeError("Cierra Tiburoncin y cualquier otra actualización antes de continuar.") from None
+            raise AplicacionAbierta("Mara Control ya está abierto o se está actualizando.") from None
         try:
             yield
         finally:
