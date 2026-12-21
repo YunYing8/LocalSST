@@ -19,7 +19,7 @@ from src.trabajadores import nombre_completo
 from src.importar_sheets import sincronizar_desde_sheets
 from src.importar_excel import importar_trabajadores
 from src.registro_capacitacion import guardar_registro_capacitacion
-from src.registro_epp import EPPS_BASICOS, generar_registro_epp
+from src.registro_epp import EPPS_BASICOS, generar_registro_epp, generar_lote_epp
 from src.generar_documento import generar_constancia
 from src.procesar_firmas import procesar_todas_firmas
 from src.diagnostico import localizar_libreoffice, revisar_plantillas
@@ -341,8 +341,8 @@ class App(tb.Window):
             v=tk.BooleanVar(value=False);self.equipos[e]=v;ttk.Checkbutton(caja,text=e,variable=v).grid(row=i//2,column=i%2,sticky='w',padx=12,pady=3)
         self.estado_responsable_epp=ttk.Label(f,foreground=MUTED,wraplength=780)
         self.estado_responsable_epp.pack(anchor='w',pady=8)
-        self.epp=self.selector(f,False);self.error_epp=ttk.Label(f,foreground='#b34835',wraplength=780);self.error_epp.pack(anchor='w')
-        self.boton(f,'Generar cargo de entrega',self.guardar_epp,anchor='w',pady=(8,0))
+        self.epp=self.selector(f,True);self.error_epp=ttk.Label(f,foreground='#b34835',wraplength=780);self.error_epp.pack(anchor='w')
+        self.boton(f,'Generar un cargo por persona',self.guardar_epp,anchor='w',pady=(8,0))
 
     def _firmas(self):
         f=self.pagina('Firmas');fila=ttk.Frame(f);fila.pack(fill='x',pady=(0,12));self.boton(fila,'Procesar firmas nuevas · local',self.procesar_firmas,side='left')
@@ -749,11 +749,17 @@ class App(tb.Window):
 
     def guardar_epp(self):
         try:
-            fecha=validar_fecha(self.fecha_epp.get());area=requerido(self.area.get(),'Área');t=self.seleccion(self.epp)[0];equipos=[e for e,v in self.equipos.items() if v.get()]
+            fecha=validar_fecha(self.fecha_epp.get());area=requerido(self.area.get(),'Área');personas=self.seleccion(self.epp);equipos=[e for e,v in self.equipos.items() if v.get()]
             if not equipos:raise ValueError('Selecciona al menos un equipo.')
         except ValueError as exc:self.error_epp.config(text=str(exc));return
         self.error_epp.config(text='')
-        if self.confirmar_firmas([t]):self.trabajo('Generando cargo de entrega…',lambda:generar_registro_epp(t,equipos,fecha,area),self.generado)
+        if not self.confirmar_firmas(personas):return
+        def listo(res):
+            if res['archivos']:self.generado(res['archivos'][-1])
+            texto=f"EPP: {len(res['archivos'])} documentos generados para {len(personas)} personas. Usa Abrir carpeta para ver todos."
+            if res['errores']:texto+=' '+str(len(res['errores']))+' errores: '+res['errores'][0]
+            self.notificar(texto,bool(res['errores']))
+        self.trabajo('Generando un cargo por persona…',lambda:generar_lote_epp(personas,equipos,fecha,area),listo)
 
     def generar_risst(self):
         try:fecha=validar_fecha(self.fecha_risst.get());personas=self.seleccion(self.risst)

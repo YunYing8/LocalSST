@@ -523,7 +523,7 @@ def _huella_solicitud(worker, tipo, pedido):
               "plantilla": _huella(template),
               "firma": _huella(signature) if signature.is_file() else None}
     if tipo == "epp":
-        inputs.update(equipos=pedido["equipos"], area=pedido["area"],
+        inputs.update(version_formato="epp-firmas-centradas-h38-v2", equipos=pedido["equipos"], area=pedido["area"],
                       responsable={k:v for k,v in (pedido.get("_responsable_entrega") or {}).items() if k != "firma_bytes"})
     if tipo == "capacitacion":
         inputs.update(tema=pedido["tema"], hora=pedido["hora"], asistentes=pedido["trabajadores"])
