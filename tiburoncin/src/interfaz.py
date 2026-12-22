@@ -182,6 +182,11 @@ class App(tb.Window):
         from src.firmas_compartidas import cargar_configuracion, detectar_carpeta_compartida, configurar_carpeta
         try:
             estado=cargar_configuracion()
+            if estado.get('modo')=='google':
+                from src.firmas_compartidas import hay_conexion
+                if hay_conexion():self.sincronizar_firmas_compartidas()
+                else:self.notificar('Inicia sesión con Google y elige la carpeta de firmas en Configuración.')
+                return
             ruta=Path(estado['carpeta']) if estado.get('carpeta') else detectar_carpeta_compartida()
             if ruta is None or not ruta.is_dir():
                 self.notificar('Para compartir firmas, inicia sesión en Google Drive y selecciona la carpeta en Configuración.');return
@@ -399,6 +404,18 @@ class App(tb.Window):
         self.actualizar_responsable_entrega()
         ttk.Label(f,text='Firmas compartidas entre computadoras',font=('Segoe UI',15,'bold')).pack(anchor='w',pady=(0,8))
         self.carpeta_compartida = tk.StringVar()
+        google=ttk.LabelFrame(f,text='Google Drive · conexión directa',padding=12)
+        google.pack(fill='x',pady=(0,12))
+        self.estado_google=ttk.Label(google,text='',wraplength=760,foreground=MUTED);self.estado_google.pack(anchor='w')
+        ttk.Label(google,text='Google solicitará un permiso amplio de Drive. Mara Control limita la sincronización a las firmas PNG de la carpeta elegida.',wraplength=760,foreground=MUTED).pack(anchor='w',pady=6)
+        ttk.Label(google,text='Los cambios conservan versiones en Drive. Usa la conexión directa en todas las PC para recibir la firma vigente.',wraplength=760,foreground=MUTED).pack(anchor='w',pady=(0,6))
+        botones_google=ttk.Frame(google);botones_google.pack(fill='x')
+        self.boton(botones_google,'Iniciar sesión con Google',self.conectar_google,side='left')
+        self.boton(botones_google,'Elegir carpeta en Drive',self.elegir_carpeta_google,'secondary-outline',side='left',padx=8)
+        self.boton(botones_google,'Desconectar esta PC',self.desconectar_cuenta_google,'secondary-outline',side='left')
+        self.boton(google,'Configurar acceso de la empresa…',self.importar_cliente_google,'secondary-outline',anchor='w',pady=6)
+        self.actualizar_estado_google()
+        ttk.Label(f,text='Alternativa: carpeta de Google Drive para escritorio',foreground=MUTED).pack(anchor='w')
         ttk.Entry(f,textvariable=self.carpeta_compartida,state='readonly').pack(fill='x')
         acciones_firmas=ttk.Frame(f);acciones_firmas.pack(fill='x',pady=8)
         self.boton(acciones_firmas,'Elegir carpeta compartida',self.elegir_carpeta_firmas,'secondary-outline',side='left')
@@ -523,14 +540,83 @@ class App(tb.Window):
         if not ruta:return
         try:
             configuracion=configurar_carpeta(ruta)
+            self.actualizar_estado_google()
             self.carpeta_compartida.set(configuracion['carpeta'])
             self.estado_compartidas.configure(text='Carpeta configurada. Sincroniza para revisar las firmas disponibles.')
         except ValueError as error:
             self.estado_compartidas.configure(text=str(error))
 
+    def actualizar_estado_google(self):
+        if not hasattr(self,'estado_google'):return
+        from src.google_drive_auth import estado
+        from src.firmas_compartidas import cargar_configuracion
+        try:
+            cuenta=estado();conexion=cargar_configuracion()
+            if not cuenta['componentes']:texto='Falta el componente Google: instala el paquete actualizado para conectar directamente.'
+            elif not cuenta['cliente_configurado']:texto='Configuración inicial de empresa pendiente. Importa el archivo OAuth de escritorio.'
+            elif not cuenta['conectado']:texto='Acceso de empresa preparado. Pulsa Iniciar sesión con Google.'
+            else:
+                texto='Sesión guardada para '+cuenta['email']
+                if conexion.get('modo')=='google':
+                    texto+=' · Carpeta: '+(conexion.get('google_folder_name') or 'Pendiente de elegir')
+                    if conexion.get('google_ultima_sync'):texto+=' · Última sincronización confirmada: '+conexion['google_ultima_sync']
+                else:texto+=' · Está activo el modo de carpeta local.'
+            self.estado_google.configure(text=texto)
+        except (OSError,ValueError):self.estado_google.configure(text='Revisa la configuración de Google de esta PC.')
+
+    def importar_cliente_google(self):
+        ruta=filedialog.askopenfilename(title='Configuración OAuth de escritorio de la empresa',filetypes=[('Configuración Google','*.json')])
+        if not ruta:return
+        from src.google_drive_auth import importar_cliente
+        try:
+            importar_cliente(ruta);self.actualizar_estado_google();self.notificar('Acceso de empresa configurado. Ahora inicia sesión con Google.')
+        except (OSError,ValueError) as error:self.notificar(str(error),True)
+
+    def conectar_google(self):
+        from src.google_drive_auth import conectar
+        from src.firmas_compartidas import registrar_cuenta_google
+        def finalizado(cuenta):
+            registrar_cuenta_google(cuenta);self.actualizar_estado_google()
+            self.notificar('Cuenta autorizada. Elige la carpeta compartida de firmas.')
+            self.elegir_carpeta_google()
+        self.trabajo('Abriendo Google en el navegador. Autoriza tu cuenta y vuelve al programa…',conectar,finalizado)
+
+    def elegir_carpeta_google(self):
+        from src.google_drive_firmas import Api
+        def buscar():
+            api=Api()
+            try:return api.folders()
+            finally:api.close()
+        def listado(carpetas):
+            ventana=tk.Toplevel(self);ventana.title('Elegir carpeta compartida de firmas');ventana.geometry('720x430')
+            cuerpo=ttk.Frame(ventana,padding=16);cuerpo.pack(fill='both',expand=True)
+            ttk.Label(cuerpo,text='Carpetas de Drive cuyo nombre contiene Mara. También puedes pegar el enlace exacto.',wraplength=670).pack(anchor='w',pady=(0,10))
+            marco,lista=tabla(cuerpo,[('nombre','Carpeta',460)],height=7);marco.pack(fill='both',expand=True)
+            for folder in carpetas:
+                if not lista.exists(folder['id']):lista.insert('','end',iid=folder['id'],values=(folder['name'],))
+            enlace=tk.StringVar();ttk.Label(cuerpo,text='Enlace de carpeta, si no aparece en la lista').pack(anchor='w',pady=(10,0));ttk.Entry(cuerpo,textvariable=enlace).pack(fill='x')
+            aviso=ttk.Label(cuerpo,text='',wraplength=650);aviso.pack(anchor='w',pady=8)
+            def usar():
+                ids=lista.selection();valor=enlace.get().strip() or (ids[0] if ids else '')
+                if not valor:aviso.configure(text='Selecciona la carpeta compartida de firmas o pega su enlace.');return
+                from src.firmas_compartidas import configurar_google
+                def listo(_):
+                    if ventana.winfo_exists():ventana.destroy()
+                    self.actualizar_estado_google();self.sincronizar_firmas_compartidas()
+                self.trabajo('Comprobando la cuenta y el acceso a la carpeta…',lambda:configurar_google(valor),listo)
+            ttk.Button(cuerpo,text='Usar carpeta y sincronizar firmas',command=usar).pack(anchor='w')
+        self.trabajo('Buscando la carpeta en tu cuenta de Google…',buscar,listado)
+
+    def desconectar_cuenta_google(self):
+        if self.ocupado:return
+        if not messagebox.askyesno('Desconectar esta PC','Se cerrará la sesión de Google de esta PC. Tus firmas locales se conservan. ¿Continuar?',parent=self):return
+        from src.firmas_compartidas import desconectar_google
+        desconectar_google();self.actualizar_estado_google();self.notificar('Sesión de Google cerrada en esta PC.')
+
     def sincronizar_firmas_compartidas(self):
         from src.firmas_compartidas import sincronizar_firmas
         def finalizado(resultado):
+            self.actualizar_estado_google()
             texto=f"Firmas nuevas: {resultado.get('nuevas',0)} · Actualizadas: {resultado.get('actualizadas',0)}"
             texto+=f" · Publicadas: {resultado.get('publicadas',0)}"
             if resultado.get('conflictos'):texto+=' · Revisa los conflictos informados.'
@@ -689,6 +775,7 @@ class App(tb.Window):
             except OSError as exc:self.notificar(f'No se pudo abrir: {exc}',True)
 
     def estado_config(self):
+        self.actualizar_estado_google()
         self.pdf_estado.config(text='Disponible. Puedes generar constancias PDF.' if localizar_libreoffice() else 'Conversor no instalado. Excel funciona con normalidad. Para PDF instala LibreOffice; si usas una instalación especial configura SGSST_LIBREOFFICE con la ruta de soffice.exe.')
         errores=revisar_plantillas();self.formatos.config(text='\n'.join(errores) if errores else 'Asistencia, constancias RISST y entrega EPP: formatos disponibles.')
 
@@ -777,8 +864,8 @@ class App(tb.Window):
         if self.ocupado:return
         def procesar():
             resultado=procesar_todas_firmas()
-            from src.firmas_compartidas import cargar_configuracion, sincronizar_firmas
-            if cargar_configuracion().get('carpeta'):
+            from src.firmas_compartidas import hay_conexion, sincronizar_firmas
+            if hay_conexion():
                 try:
                     resultado['compartidas']=sincronizar_firmas()
                 except (OSError,ValueError):

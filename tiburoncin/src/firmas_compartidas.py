@@ -58,6 +58,7 @@ def configurar_carpeta(ruta):
         previous = cargar_configuracion()
         state = previous if previous.get("carpeta") == str(source) else {
             "carpeta": str(source), "ultima_sync": "", "huellas": {}}
+        state["modo"]="carpeta"
         _json(_config_path(), state)
     return state
 
@@ -128,6 +129,13 @@ def _publicar_locales(source, target, known, result):
 def sincronizar_firmas():
     with _LOCK:
         state = cargar_configuracion()
+        if state.get('modo')=='google':
+            from src.google_drive_firmas import sincronizar
+            result=sincronizar(state)
+            state['google_ultima_sync']=result.get('ultima_sync','')
+            state['google_ultimo_estado']='pendiente' if result.get('errores') or result.get('conflictos') else 'verificado'
+            _json(_config_path(),state)
+            return result
         source = Path(state.get("carpeta", ""))
         if not state.get("carpeta") or not source.is_dir():
             raise ValueError("Configura una carpeta de firmas compartidas disponible en esta PC.")
@@ -218,3 +226,47 @@ def detectar_carpeta_compartida(raices=None):
             except OSError:
                 continue
     return encontradas[0] if len(encontradas) == 1 else None
+
+
+def hay_conexion():
+    state=cargar_configuracion()
+    if state.get('modo')=='google':
+        from src.google_drive_auth import estado
+        return bool(state.get('google_folder_id') and estado().get('conectado'))
+    return bool(state.get('carpeta'))
+
+
+def registrar_cuenta_google(cuenta):
+    with _LOCK:
+        state=cargar_configuracion()
+        if state.get('google_account_id')!=cuenta['id']:
+            state.pop('google_folder_id',None);state.pop('google_folder_name',None)
+            state.pop('google_ultima_sync',None);state.pop('google_ultimo_estado',None)
+        state.update(modo='google',google_account_id=cuenta['id'],google_email=cuenta['email'])
+        _json(_config_path(),state)
+    return state
+
+
+def configurar_google(carpeta):
+    from src.google_drive_firmas import Api
+    api=Api()
+    try:
+        cuenta=api.account();folder=api.folder(carpeta)
+    finally:api.close()
+    with _LOCK:
+        state=cargar_configuracion()
+        if state.get('google_account_id')!=cuenta['id'] or state.get('google_folder_id')!=folder['id']:
+            state.pop('google_ultima_sync',None);state.pop('google_ultimo_estado',None)
+        state.update(modo='google',google_account_id=cuenta['id'],google_email=cuenta['email'],
+                     google_folder_id=folder['id'],google_folder_name=folder['name'])
+        _json(_config_path(),state)
+    return state
+
+
+def desconectar_google():
+    from src.google_drive_auth import desconectar
+    with _LOCK:
+        desconectar();state=cargar_configuracion()
+        # No cambiar de proveedor automáticamente: evita publicar en la carpeta anterior.
+        state.update(modo='google',google_account_id='',google_email='',google_folder_id='',google_folder_name='')
+        _json(_config_path(),state)
