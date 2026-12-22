@@ -174,7 +174,14 @@ class App(tb.Window):
         self.estado={}
         try:self.estado=json.loads((PROJECT_ROOT/'data'/'estado_interfaz.json').read_text(encoding='utf-8'))
         except (OSError,ValueError):pass
-        self._estructura();self.recargar();self.mostrar('Inicio');self.after(100,self._eventos);self.after(800,self.autoconectar_firmas)
+        self._estructura();self.recargar();self.mostrar('Inicio');self.after(100,self._eventos);self.after(500,self.autosincronizar_trabajadores);self.after(800,self.autoconectar_firmas)
+
+    def autosincronizar_trabajadores(self):
+        if getattr(self,'_trabajadores_inicio_iniciado',False):return
+        if self.ocupado:
+            self.after(1000,self.autosincronizar_trabajadores);return
+        self._trabajadores_inicio_iniciado=True
+        self.sincronizar(automatica=True)
 
     def autoconectar_firmas(self):
         if self.ocupado:
@@ -806,13 +813,14 @@ class App(tb.Window):
         except queue.Empty:pass
         self.after(100,self._eventos)
 
-    def sincronizar(self):
+    def sincronizar(self,automatica=False):
         def listo(res):
             if not res['errores']:
                 self.estado['ultima_sincronizacion']=datetime.now().strftime('%d/%m/%Y %H:%M')
                 ruta=PROJECT_ROOT/'data'/'estado_interfaz.json';tmp=ruta.with_suffix('.tmp');tmp.write_text(json.dumps(self.estado,ensure_ascii=False),encoding='utf-8');tmp.replace(ruta)
             self.recargar();self.notificar(f"Sheets: {res['nuevos']} nuevos, {res['actualizados']} actualizados, {res['omitidos']} omitidos."+(' Revisar: '+'; '.join(res['errores'][:2]) if res['errores'] else ''),bool(res['errores']))
-        self.trabajo('Actualizando trabajadores desde Google Sheets…',sincronizar_desde_sheets,listo)
+        funcion=(lambda:sincronizar_desde_sheets(usar_cache=False)) if automatica else sincronizar_desde_sheets
+        self.trabajo('Actualizando trabajadores desde Google Sheets…',funcion,listo)
 
     def importar(self):
         ruta=filedialog.askopenfilename(title='Importar trabajadores',filetypes=[('Excel','*.xlsx')])

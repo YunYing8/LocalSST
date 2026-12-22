@@ -68,7 +68,7 @@ def _descargar_csv() -> str:
     return contenido
 
 
-def sincronizar_desde_sheets() -> dict:
+def sincronizar_desde_sheets(usar_cache=True) -> dict:
     """
     Descarga la hoja 'Registro' del Google Sheet y sincroniza contra SQLite.
     Si no hay conexión, usa el cache local.
@@ -81,6 +81,9 @@ def sincronizar_desde_sheets() -> dict:
         contenido = _descargar_csv()
         descargado = True
     except (requests.RequestException, OSError):
+        if not usar_cache:
+            return {"nuevos":0,"actualizados":0,"omitidos":0,
+                    "errores":["Sin conexión con Sheets. Se conservan los trabajadores guardados en esta PC."]}
         if SHEETS_CACHE_PATH.is_file():
             contenido = SHEETS_CACHE_PATH.read_text(encoding='utf-8')
             fecha_cache = datetime.fromtimestamp(
