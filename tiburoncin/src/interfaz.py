@@ -588,15 +588,17 @@ class App(tb.Window):
             try:return api.folders()
             finally:api.close()
         def listado(carpetas):
-            ventana=tk.Toplevel(self);ventana.title('Elegir carpeta compartida de firmas');ventana.geometry('720x430')
+            ventana=tk.Toplevel(self);ventana.title('Elegir carpeta compartida de firmas');ventana.geometry('720x500');ventana.minsize(540,360)
             cuerpo=ttk.Frame(ventana,padding=16);cuerpo.pack(fill='both',expand=True)
+            pie=ttk.Frame(cuerpo);pie.pack(side='bottom',fill='x',pady=(10,0))
             ttk.Label(cuerpo,text='Carpetas de Drive cuyo nombre contiene Mara. También puedes pegar el enlace exacto.',wraplength=670).pack(anchor='w',pady=(0,10))
             marco,lista=tabla(cuerpo,[('nombre','Carpeta',460)],height=7);marco.pack(fill='both',expand=True)
             for folder in carpetas:
                 if not lista.exists(folder['id']):lista.insert('','end',iid=folder['id'],values=(folder['name'],))
-            enlace=tk.StringVar();ttk.Label(cuerpo,text='Enlace de carpeta, si no aparece en la lista').pack(anchor='w',pady=(10,0));ttk.Entry(cuerpo,textvariable=enlace).pack(fill='x')
-            aviso=ttk.Label(cuerpo,text='',wraplength=650);aviso.pack(anchor='w',pady=8)
+            enlace=tk.StringVar();ttk.Label(pie,text='Enlace de carpeta, si no aparece en la lista').pack(anchor='w',pady=(10,0));ttk.Entry(pie,textvariable=enlace).pack(fill='x')
+            aviso=ttk.Label(pie,text='',wraplength=650);aviso.pack(anchor='w',pady=8)
             def usar():
+                if self.ocupado:return
                 ids=lista.selection();valor=enlace.get().strip() or (ids[0] if ids else '')
                 if not valor:aviso.configure(text='Selecciona la carpeta compartida de firmas o pega su enlace.');return
                 from src.firmas_compartidas import configurar_google
@@ -604,7 +606,9 @@ class App(tb.Window):
                     if ventana.winfo_exists():ventana.destroy()
                     self.actualizar_estado_google();self.sincronizar_firmas_compartidas()
                 self.trabajo('Comprobando la cuenta y el acceso a la carpeta…',lambda:configurar_google(valor),listo)
-            ttk.Button(cuerpo,text='Usar carpeta y sincronizar firmas',command=usar).pack(anchor='w')
+            ttk.Button(pie,text='Usar carpeta y sincronizar firmas',command=usar).pack(anchor='w')
+            lista.bind('<Double-1>',lambda event:usar())
+            ventana.bind('<Return>',lambda event:usar())
         self.trabajo('Buscando la carpeta en tu cuenta de Google…',buscar,listado)
 
     def desconectar_cuenta_google(self):
